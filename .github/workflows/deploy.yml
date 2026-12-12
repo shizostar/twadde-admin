@@ -26,8 +26,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-
       - name: Install dependencies
         run: npm install
 
@@ -38,7 +36,7 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-
+          
   deploy:
     environment:
       name: github-pages
@@ -49,3 +47,4 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        
