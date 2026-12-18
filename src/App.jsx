@@ -66,7 +66,7 @@ export default function App() {
  const savePassword=async password=>{setSavingPassword(true);const {data,error:e}=await supabase.auth.updateUser({password});if(e)setError(e.message);else{setRecovery(false);setMessage('Пароль изменён.');if(data.user)await verifyAccess(data.user);}setSavingPassword(false);};
  const logout=async()=>{await supabase.auth.signOut();setSession(null);setRole('');setDenied(false);setRecovery(false);setActive('Главная');};
  const rpc=async(name,args)=>{const {data,error:e}=await supabase.rpc(name,args);if(e)throw e;return data;};
- const invoke=async(name,body)=>{const {data,error:e}=await supabase.functions.invoke(name,{body});if(e)throw e; if(data?.error)throw new Error(data.error);return data;};
+ const invoke=async(name,body)=>{const {data,error:e}=await supabase.functions.invoke(name,{body});if(e){let detail=e.message||'Ошибка серверной функции';try{const response=e.context;if(response&&typeof response.json==='function'){const payload=await response.json();detail=payload?.error||payload?.message||detail;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data;};
  const run=async fn=>{try{setBusy(true);await fn();await loadData();setModal(null);toast('Изменения сохранены.');}catch(e){toast('Ошибка: '+(e.message||'операция не выполнена'));}finally{setBusy(false);}};
  const username=id=>usernames.find(x=>x.user_id===id)?.username||'—';const phoneRecord=id=>phones.find(y=>y.user_id===id);const phone=id=>{const x=phoneRecord(id);return x?`${x.code||''} ${x.suffix||''}`:'—';};const premium=id=>premiums.find(x=>x.user_id===id)?.premium_until;const markFor=id=>verificationMarks.find(x=>x.user_id===id)?.mark_type||'';const premiumActive=id=>!!premium(id)&&new Date(premium(id))>new Date();
  const filteredUsers=useMemo(()=>profiles.filter(p=>[p.display_name,p.account_id,p.user_id,username(p.user_id),phone(p.user_id)].join(' ').toLowerCase().includes(search.toLowerCase())),[profiles,search,usernames,phones]);
@@ -120,4 +120,4 @@ export default function App() {
  {modal==='setting'&&<><Field label="Ключ" value={form.key} onChange={v=>setF('key',v)}/><label className="field"><span>Значение JSON</span><textarea rows="5" value={form.value} onChange={e=>setF('value',e.target.value)}/></label><Field label="Описание" value={form.description} onChange={v=>setF('description',v)}/><button className="primary-button full-button" disabled={busy||!form.key} onClick={saveSetting}>Сохранить</button></>}
  </Modal>}
  </div>;
-                                                                                                                                                                                                                                                                              }
+  }
