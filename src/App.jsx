@@ -1,715 +1,121 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  LayoutDashboard, Users, Radio, Gift, Coins, ShieldCheck,
-  Search, Menu, ArrowUpRight, History, X, LogOut,
-  LockKeyhole, Mail, Eye, EyeOff, RefreshCw
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { LayoutDashboard, Users, Radio, Gift, Coins, ShieldCheck, Search, Menu, History, X, LogOut, LockKeyhole, Mail, Eye, EyeOff, RefreshCw, Settings, Flag, Megaphone, Crown, Trash2, Ban, CheckCircle, Plus, Save, Wallet, UserCog } from 'lucide-react';
 import { supabase } from './supabase';
 import './style.css';
 
 const SITE_URL = 'https://shizostar.github.io/twadde-admin/';
-
-const navigation = [
-  { title: 'Главная', icon: LayoutDashboard },
-  { title: 'Пользователи', icon: Users },
-  { title: 'Сообщества', icon: Radio },
-  { title: 'Подарки', icon: Gift },
-  { title: 'Twads', icon: Coins },
-  { title: 'Администраторы', icon: ShieldCheck },
-  { title: 'Журнал действий', icon: History }
+const nav = [
+  ['Главная', LayoutDashboard], ['Пользователи', Users], ['Сообщества', Radio],
+  ['Подарки', Gift], ['Twads', Coins], ['Premium', Crown], ['Администраторы', ShieldCheck],
+  ['Жалобы', Flag], ['Журнал действий', History], ['Объявления', Megaphone], ['Настройки', Settings]
 ];
+const date = value => value ? new Date(value).toLocaleString('ru-RU') : '—';
+const money = value => Number(value || 0).toLocaleString('ru-RU');
 
 function LoginScreen({ onLogin, onRecovery, loading, error, message }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-
-  return (
-    <div className="login-shell">
-      <form className="login-card" onSubmit={event => {
-        event.preventDefault();
-        onLogin(email.trim(), password);
-      }}>
-        <div className="login-brand">
-          <div className="brand-icon">T</div>
-          <span>twadde<span className="brand-light"> admin</span></span>
-        </div>
-        <div className="login-lock"><LockKeyhole size={25} /></div>
-        <div className="login-heading">
-          <div className="eyebrow">ЗАЩИЩЁННЫЙ ДОСТУП</div>
-          <h1>Вход в панель</h1>
-          <p>Войдите в аккаунт Twadde с правами администратора.</p>
-        </div>
-
-        <label className="login-label">Электронная почта</label>
-        <div className="login-input-wrap">
-          <Mail size={18} />
-          <input type="email" value={email}
-            onChange={event => setEmail(event.target.value)}
-            placeholder="name@example.com" autoComplete="username" required />
-        </div>
-
-        <label className="login-label">Пароль</label>
-        <div className="login-input-wrap">
-          <LockKeyhole size={18} />
-          <input type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            placeholder="Введите пароль" autoComplete="current-password" required />
-          <button type="button" className="password-toggle"
-            onClick={() => setShowPassword(!showPassword)}>
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
-
-        {error && <div className="login-error">{error}</div>}
-        {message && <div className="login-security">{message}</div>}
-
-        <button className="login-submit" type="submit" disabled={loading}>
-          {loading ? 'Проверяем доступ...' : 'Войти в Twadde Admin'}
-        </button>
-
-        <button type="button" className="login-security"
-          onClick={() => onRecovery(email.trim())} disabled={loading}
-          style={{ width: '100%', border: 0, background: 'transparent', cursor: 'pointer' }}>
-          Забыли пароль? Восстановить
-        </button>
-
-        <div className="login-security">
-          <LockKeyhole size={14} />
-          Доступ только для уполномоченных аккаунтов
-        </div>
-      </form>
-    </div>
-  );
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [show, setShow] = useState(false);
+  return <div className="login-shell"><form className="login-card" onSubmit={e => { e.preventDefault(); onLogin(email.trim(), password); }}>
+    <div className="login-brand"><div className="brand-icon">T</div><span>twadde<span className="brand-light"> admin</span></span></div>
+    <div className="login-lock"><LockKeyhole size={25}/></div><div className="login-heading"><div className="eyebrow">ЗАЩИЩЁННЫЙ ДОСТУП</div><h1>Вход в панель</h1><p>Войдите в аккаунт Twadde с правами администратора.</p></div>
+    <label className="login-label">Электронная почта</label><div className="login-input-wrap"><Mail size={18}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" autoComplete="username" required/></div>
+    <label className="login-label">Пароль</label><div className="login-input-wrap"><LockKeyhole size={18}/><input type={show?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Введите пароль" autoComplete="current-password" required/><button type="button" className="password-toggle" onClick={()=>setShow(!show)}>{show?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
+    {error&&<div className="login-error">{error}</div>}{message&&<div className="login-security">{message}</div>}
+    <button className="login-submit" disabled={loading}>{loading?'Проверяем доступ...':'Войти в Twadde Admin'}</button>
+    <button type="button" className="login-security recovery-link" onClick={()=>onRecovery(email.trim())} disabled={loading}>Забыли пароль? Восстановить</button>
+    <div className="login-security"><LockKeyhole size={14}/>Доступ только для уполномоченных аккаунтов</div>
+  </form></div>;
 }
-
-function RecoveryScreen({ onSave, loading, error }) {
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-
-  return (
-    <div className="login-shell">
-      <form className="login-card" onSubmit={event => {
-        event.preventDefault();
-        if (password === confirmPassword) onSave(password);
-      }}>
-        <div className="login-brand">
-          <div className="brand-icon">T</div>
-          <span>twadde<span className="brand-light"> admin</span></span>
-        </div>
-        <div className="login-lock"><LockKeyhole size={25} /></div>
-        <div className="login-heading">
-          <div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div>
-          <h1>Новый пароль</h1>
-          <p>Придумайте новый пароль для своего аккаунта Twadde.</p>
-        </div>
-
-        <label className="login-label">Новый пароль</label>
-        <div className="login-input-wrap">
-          <LockKeyhole size={18} />
-          <input type="password" value={password}
-            onChange={event => setPassword(event.target.value)}
-            minLength={8} placeholder="Минимум 8 символов"
-            autoComplete="new-password" required />
-        </div>
-
-        <label className="login-label">Повторите пароль</label>
-        <div className="login-input-wrap">
-          <LockKeyhole size={18} />
-          <input type="password" value={confirmPassword}
-            onChange={event => setConfirmPassword(event.target.value)}
-            minLength={8} placeholder="Повторите новый пароль"
-            autoComplete="new-password" required />
-        </div>
-
-        {password && confirmPassword && password !== confirmPassword &&
-          <div className="login-error">Пароли не совпадают.</div>}
-        {error && <div className="login-error">{error}</div>}
-
-        <button className="login-submit" type="submit"
-          disabled={loading || password.length < 8 || password !== confirmPassword}>
-          {loading ? 'Сохраняем...' : 'Установить пароль'}
-        </button>
-      </form>
-    </div>
-  );
+function RecoveryScreen({onSave,loading,error}) {
+ const [p,setP]=useState(''),[c,setC]=useState('');
+ return <div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();onSave(p);}}><div className="login-brand"><div className="brand-icon">T</div><span>twadde<span className="brand-light"> admin</span></span></div><div className="login-lock"><LockKeyhole size={25}/></div><div className="login-heading"><div className="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</div><h1>Новый пароль</h1><p>Придумайте новый пароль для аккаунта Twadde.</p></div><label className="login-label">Новый пароль</label><div className="login-input-wrap"><LockKeyhole size={18}/><input type="password" value={p} onChange={e=>setP(e.target.value)} minLength={8} required/></div><label className="login-label">Повторите пароль</label><div className="login-input-wrap"><LockKeyhole size={18}/><input type="password" value={c} onChange={e=>setC(e.target.value)} minLength={8} required/></div>{p&&c&&p!==c&&<div className="login-error">Пароли не совпадают.</div>}{error&&<div className="login-error">{error}</div>}<button className="login-submit" disabled={loading||p.length<8||p!==c}>{loading?'Сохраняем...':'Установить пароль'}</button></form></div>;
 }
-
-function DataTable({ columns, rows, emptyText }) {
-  if (!rows.length) return <div className="table-empty">{emptyText}</div>;
-
-  return (
-    <div className="data-table-wrap">
-      <table className="data-table">
-        <thead>
-          <tr>{columns.map(column =>
-            <th key={column.key}>{column.label}</th>
-          )}</tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.user_id || row.id || index}>
-              {columns.map(column => (
-                <td key={column.key}>
-                  {column.render ? column.render(row) : (row[column.key] ?? '—')}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+function Table({columns,rows,empty='Нет данных.'}) { return !rows?.length?<div className="table-empty">{empty}</div>:<div className="data-table-wrap"><table className="data-table"><thead><tr>{columns.map(c=><th key={c.key}>{c.label}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.id||r.user_id||i}>{columns.map(c=><td key={c.key}>{c.render?c.render(r):String(r[c.key]??'—')}</td>)}</tr>)}</tbody></table></div>; }
+function Modal({title,children,onClose}) { return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="modal-card"><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose}><X size={17}/></button></div>{children}</div></div>; }
+function Field({label,value,onChange,type='text',placeholder=''}) { return <label className="field"><span>{label}</span><input type={type} value={value??''} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></label>; }
+function SelectField({label,value,onChange,options}) { return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}</select></label>; }
 
 export default function App() {
-  const [session, setSession] = useState(null);
-  const [checking, setChecking] = useState(true);
-  const [loggingIn, setLoggingIn] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [recoveryMode, setRecoveryMode] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const [accessDenied, setAccessDenied] = useState(false);
-  const [role, setRole] = useState('');
-  const [active, setActive] = useState('Главная');
-  const [search, setSearch] = useState('');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const [profiles, setProfiles] = useState([]);
-  const [usernames, setUsernames] = useState([]);
-  const [phoneNumbers, setPhoneNumbers] = useState([]);
-  const [premiumUsers, setPremiumUsers] = useState([]);
-  const [communities, setCommunities] = useState([]);
-
-  const [stats, setStats] = useState({ users: '—', communities: '—' });
-  const [dataError, setDataError] = useState('');
-
-  const loadData = useCallback(async () => {
-    setDataError('');
-
-    const [
-      profilesResult,
-      profilesCount,
-      communitiesCount,
-      communitiesResult,
-      usernamesResult,
-      phoneNumbersResult,
-      premiumResult
-    ] = await Promise.all([
-      supabase.from('profiles')
-        .select('user_id, display_name, account_id, created_at')
-        .order('created_at', { ascending: false }).limit(500),
-
-      supabase.from('profiles')
-        .select('*', { count: 'exact', head: true }),
-
-      supabase.from('conversations')
-        .select('*', { count: 'exact', head: true }),
-
-      supabase.from('conversations')
-        .select('id, kind, title, username, is_public, created_at')
-        .order('created_at', { ascending: false }).limit(100),
-
-      supabase.from('twadde_usernames')
-        .select('user_id, username'),
-
-      supabase.from('phone_numbers')
-        .select('user_id, code, suffix, is_hidden'),
-
-      supabase.from('premium_entitlements')
-        .select('user_id, premium_until')
-    ]);
-
-    if (profilesResult.error) {
-      setDataError('Не удалось загрузить пользователей: ' + profilesResult.error.message);
-      setProfiles([]);
-    } else {
-      setProfiles(profilesResult.data || []);
-    }
-
-    if (usernamesResult.error) {
-      setDataError(prev => prev || 'Не удалось загрузить username: ' + usernamesResult.error.message);
-      setUsernames([]);
-    } else {
-      setUsernames(usernamesResult.data || []);
-    }
-
-    if (phoneNumbersResult.error) {
-      setDataError(prev => prev || 'Не удалось загрузить номера Twadde: ' + phoneNumbersResult.error.message);
-      setPhoneNumbers([]);
-    } else {
-      setPhoneNumbers(phoneNumbersResult.data || []);
-    }
-
-    if (premiumResult.error) {
-      setDataError(prev => prev || 'Не удалось загрузить Premium: ' + premiumResult.error.message);
-      setPremiumUsers([]);
-    } else {
-      setPremiumUsers(premiumResult.data || []);
-    }
-
-    if (communitiesResult.error) {
-      setCommunities([]);
-    } else {
-      setCommunities(communitiesResult.data || []);
-    }
-
-    setStats({
-      users: profilesCount.error ? '—' : String(profilesCount.count ?? 0),
-      communities: communitiesCount.error ? '—' : String(communitiesCount.count ?? 0)
-    });
-  }, []);
-
-  const verifyAccess = useCallback(async user => {
-    setChecking(true);
-    setError('');
-    setAccessDenied(false);
-
-    const { data, error: roleError } = await supabase
-      .from('user_roles').select('role')
-      .eq('user_id', user.id).maybeSingle();
-
-    if (roleError) {
-      setError('Не удалось проверить права доступа: ' + roleError.message);
-      setAccessDenied(true);
-      setChecking(false);
-      return;
-    }
-
-    if (!data || !['developer', 'admin'].includes(data.role)) {
-      setRole('');
-      setAccessDenied(true);
-      setChecking(false);
-      return;
-    }
-
-    setRole(data.role);
-    setAccessDenied(false);
-    await loadData();
-    setChecking(false);
-  }, [loadData]);
-
-  useEffect(() => {
-    let activeEffect = true;
-    const isRecoveryLink =
-      new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
-
-    if (isRecoveryLink) setRecoveryMode(true);
-
-    const { data: listener } = supabase.auth.onAuthStateChange((event, currentSession) => {
-      if (!activeEffect) return;
-
-      if (event === 'PASSWORD_RECOVERY') {
-        setSession(currentSession);
-        setRecoveryMode(true);
-        setError('');
-        setChecking(false);
-      }
-
-      if (event === 'SIGNED_OUT') {
-        setSession(null);
-        setRole('');
-        setAccessDenied(false);
-        setProfiles([]);
-        setUsernames([]);
-        setPhoneNumbers([]);
-        setPremiumUsers([]);
-        setCommunities([]);
-        setRecoveryMode(false);
-      }
-    });
-
-    const restoreSession = async () => {
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (!activeEffect) return;
-
-      if (sessionError) {
-        setError(sessionError.message);
-        setChecking(false);
-        return;
-      }
-
-      if (data.session) {
-        setSession(data.session);
-        if (isRecoveryLink) {
-          setRecoveryMode(true);
-          setChecking(false);
-        } else {
-          await verifyAccess(data.session.user);
-        }
-      } else {
-        setChecking(false);
-      }
-    };
-
-    restoreSession();
-
-    return () => {
-      activeEffect = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [verifyAccess]);
-
-  const handleLogin = async (email, password) => {
-    setLoggingIn(true);
-    setError('');
-    setMessage('');
-
-    const { data, error: loginError } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (loginError) {
-      setError('Ошибка входа. Проверьте почту и пароль.');
-      setLoggingIn(false);
-      return;
-    }
-
-    setSession(data.session);
-    await verifyAccess(data.user);
-    setLoggingIn(false);
+ const [session,setSession]=useState(null),[checking,setChecking]=useState(true),[logging,setLogging]=useState(false),[savingPassword,setSavingPassword]=useState(false),[recovery,setRecovery]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[denied,setDenied]=useState(false),[role,setRole]=useState(''),[active,setActive]=useState('Главная'),[search,setSearch]=useState(''),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[modal,setModal]=useState(null);
+ const [profiles,setProfiles]=useState([]),[usernames,setUsernames]=useState([]),[phones,setPhones]=useState([]),[premiums,setPremiums]=useState([]),[statuses,setStatuses]=useState([]),[communities,setCommunities]=useState([]),[members,setMembers]=useState([]),[collections,setCollections]=useState([]),[gifts,setGifts]=useState([]),[wallets,setWallets]=useState([]),[transactions,setTransactions]=useState([]),[plans,setPlans]=useState([]),[premiumHistory,setPremiumHistory]=useState([]),[admins,setAdmins]=useState([]),[reports,setReports]=useState([]),[audit,setAudit]=useState([]),[settings,setSettings]=useState([]),[announcements,setAnnouncements]=useState([]),[stats,setStats]=useState({users:'—',communities:'—',gifts:'—',turnover:'—'});
+ const [form,setForm]=useState({});
+ const setF=(k,v)=>setForm(s=>({...s,[k]:v}));
+ const toast=t=>{setNotice(t);setTimeout(()=>setNotice(''),4500);};
+ const loadData=useCallback(async()=>{
+  setBusy(true);setError('');
+  const jobs={
+   profiles:supabase.from('profiles').select('user_id,display_name,bio,account_id,created_at').order('created_at',{ascending:false}).limit(1000),
+   usernames:supabase.from('twadde_usernames').select('user_id,username'),phones:supabase.from('phone_numbers').select('user_id,code,suffix,is_hidden'),
+   premiums:supabase.from('premium_entitlements').select('user_id,premium_until'),statuses:supabase.from('user_account_status').select('*'),
+   communities:supabase.from('conversations').select('id,kind,title,description,username,is_public,created_by,created_at,is_suspended,moderation_reason').in('kind',['group','channel']).order('created_at',{ascending:false}).limit(500),
+   collections:supabase.from('gift_collections').select('*').order('created_at',{ascending:false}),gifts:supabase.from('gift_catalog').select('*').order('created_at',{ascending:false}),
+   wallets:supabase.from('user_wallets').select('user_id,balance_twads'),transactions:supabase.from('twads_transactions').select('*').order('created_at',{ascending:false}).limit(500),
+   plans:supabase.from('premium_plans').select('*').order('sort_order'),history:supabase.from('premium_purchase_history').select('*').order('created_at',{ascending:false}).limit(300),
+   admins:supabase.from('user_roles').select('user_id,role,created_at').order('created_at',{ascending:false}),reports:supabase.from('user_reports').select('*').order('created_at',{ascending:false}).limit(500),
+   audit:supabase.from('admin_audit_logs').select('*').order('created_at',{ascending:false}).limit(500),settings:supabase.from('platform_settings').select('*').order('key'),announcements:supabase.from('platform_announcements').select('*').order('created_at',{ascending:false})
   };
-
-  const handleRecovery = async email => {
-    setError('');
-    setMessage('');
-
-    if (!email) {
-      setError('Сначала введите адрес электронной почты.');
-      return;
+  const keys=Object.keys(jobs);const results=await Promise.all(Object.values(jobs));
+  const failed=[];results.forEach((r,i)=>{if(r.error)failed.push(keys[i]+': '+r.error.message);else ({profiles:setProfiles,usernames:setUsernames,phones:setPhones,premiums:setPremiums,statuses:setStatuses,communities:setCommunities,collections:setCollections,gifts:setGifts,wallets:setWallets,transactions:setTransactions,plans:setPlans,history:setPremiumHistory,admins:setAdmins,reports:setReports,audit:setAudit,settings:setSettings,announcements:setAnnouncements}[keys[i]](r.data||[]));});
+  const [uc,cc,gc]=await Promise.all([supabase.from('profiles').select('*',{count:'exact',head:true}),supabase.from('conversations').select('*',{count:'exact',head:true}).in('kind',['group','channel']),supabase.from('gift_catalog').select('*',{count:'exact',head:true})]);
+  setStats({users:uc.error?'—':String(uc.count??0),communities:cc.error?'—':String(cc.count??0),gifts:gc.error?'—':String(gc.count??0),turnover:money((results[8].data||[]).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)),0))});
+  if(failed.length)setError('Часть данных не загрузилась: '+failed.join(' · '));setBusy(false);
+ },[]);
+ const verifyAccess=useCallback(async user=>{setChecking(true);setDenied(false);const {data,error:e}=await supabase.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();if(e){setError('Проверка прав: '+e.message);setDenied(true);}else if(!data||!['developer','admin'].includes(data.role)){setDenied(true);setRole('');}else{setRole(data.role);await loadData();}setChecking(false);},[loadData]);
+ useEffect(()=>{let alive=true;const recoveryHash=new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery';if(recoveryHash)setRecovery(true);const {data:listener}=supabase.auth.onAuthStateChange((event,s)=>{if(!alive)return;if(event==='PASSWORD_RECOVERY'){setSession(s);setRecovery(true);setChecking(false);}if(event==='SIGNED_OUT'){setSession(null);setRole('');setDenied(false);}});(async()=>{const {data,error:e}=await supabase.auth.getSession();if(!alive)return;if(e){setError(e.message);setChecking(false);}else if(data.session){setSession(data.session);if(recoveryHash){setRecovery(true);setChecking(false);}else await verifyAccess(data.session.user);}else setChecking(false);})();return()=>{alive=false;listener.subscription.unsubscribe();};},[verifyAccess]);
+ const login=async(email,password)=>{setLogging(true);setError('');const {data,error:e}=await supabase.auth.signInWithPassword({email,password});if(e)setError('Ошибка входа. Проверьте почту и пароль.');else{setSession(data.session);await verifyAccess(data.user);}setLogging(false);};
+ const recover=async email=>{if(!email){setError('Сначала введите электронную почту.');return;}const {error:e}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});if(e)setError(e.message);else setMessage('Письмо для восстановления отправлено.');};
+ const savePassword=async password=>{setSavingPassword(true);const {data,error:e}=await supabase.auth.updateUser({password});if(e)setError(e.message);else{setRecovery(false);setMessage('Пароль изменён.');if(data.user)await verifyAccess(data.user);}setSavingPassword(false);};
+ const logout=async()=>{await supabase.auth.signOut();setSession(null);setRole('');setDenied(false);setRecovery(false);setActive('Главная');};
+ const rpc=async(name,args)=>{const {data,error:e}=await supabase.rpc(name,args);if(e)throw e;return data;};
+ const invoke=async(name,body)=>{const {data,error:e}=await supabase.functions.invoke(name,{body});if(e)throw e; if(data?.error)throw new Error(data.error);return data;};
+ const run=async fn=>{try{setBusy(true);await fn();await loadData();setModal(null);toast('Изменения сохранены.');}catch(e){toast('Ошибка: '+(e.message||'операция не выполнена'));}finally{setBusy(false);}};
+ const username=id=>usernames.find(x=>x.user_id===id)?.username||'—';const phone=id=>{const x=phones.find(y=>y.user_id===id);return x?`${x.code||''}${x.suffix||''}`:'—';};const premium=id=>premiums.find(x=>x.user_id===id)?.premium_until;
+ const filteredUsers=useMemo(()=>profiles.filter(p=>[p.display_name,p.account_id,p.user_id,username(p.user_id),phone(p.user_id)].join(' ').toLowerCase().includes(search.toLowerCase())),[profiles,search,usernames,phones]);
+ const filteredCommunities=communities.filter(x=>[x.title,x.username,x.id].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const filteredReports=reports.filter(x=>[x.reason,x.details,x.status,x.target_id].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const openForm=(kind,values={})=>{setForm(values);setModal(kind);};
+ const saveGift=()=>run(async()=>{const payload={name:form.name,description:form.description||null,image_url:form.image_url||null,rarity:form.rarity||'ordinary',price_twads:Number(form.price_twads||0),price_rub:Number(form.price_rub||0),supply_limit:form.supply_limit?Number(form.supply_limit):null,collection_id:form.collection_id||null,is_active:form.is_active!=='false'};if(form.id){const {error:e}=await supabase.from('gift_catalog').update(payload).eq('id',form.id);if(e)throw e;}else{const {error:e}=await supabase.from('gift_catalog').insert({...payload,created_by:session.user.id});if(e)throw e;}});
+ const saveCollection=()=>run(async()=>{const p={name:form.name,description:form.description||null,image_url:form.image_url||null,is_limited:!!form.is_limited,is_active:form.is_active!=='false',starts_at:form.starts_at||null,ends_at:form.ends_at||null};const q=form.id?supabase.from('gift_collections').update(p).eq('id',form.id):supabase.from('gift_collections').insert({...p,created_by:session.user.id});const {error:e}=await q;if(e)throw e;});
+ const deleteGift=gift=>{if(!confirm(`Удалить подарок «${gift.name}» из каталога?`))return;run(async()=>{const {error:e}=await supabase.from('gift_catalog').delete().eq('id',gift.id);if(e)throw e;});};
+ const setStatus=(user_id,status)=>{const reason=prompt(status==='active'?'Причина восстановления (необязательно):':'Укажи причину блокировки:');if(status!=='active'&&!reason)return;run(async()=>{await invoke('admin-account-status',{user_id,status,reason:reason||null});});};
+ const deleteUser=p=>{const confirmId=prompt(`Удаление аккаунта ${p.display_name||p.account_id}. Это необратимо. Введи DELETE_ACCOUNT для подтверждения:`);if(confirmId!=='DELETE_ACCOUNT')return;run(async()=>{await invoke('admin-delete-user',{user_id:p.user_id,confirmation:'DELETE_ACCOUNT'});});};
+ const adjustWallet=()=>run(async()=>{await rpc('twadde_admin_adjust_twads',{p_user_id:form.user_id,p_amount:Number(form.amount),p_description:form.description||'Корректировка администратором'});});
+ const grantPremium=()=>run(async()=>{const until=new Date(Date.now()+Number(form.days||30)*86400000).toISOString();await rpc('twadde_admin_set_premium',{p_user_id:form.user_id,p_premium_until:until,p_payment_method:'admin_grant',p_plan_id:null});});
+ const roleChange=()=>run(async()=>{await rpc('twadde_admin_set_role',{p_user_id:form.user_id,p_role:form.role});});
+ const moderateCommunity=c=>{const reason=prompt(c.is_suspended?'Причина восстановления:':'Причина блокировки сообщества:')||'';run(async()=>{await rpc('twadde_admin_moderate_community',{p_conversation_id:c.id,p_suspended:!c.is_suspended,p_reason:reason});});};
+ const publish=()=>run(async()=>{await rpc('twadde_admin_publish_announcement',{p_title:form.title,p_body:form.body,p_audience:form.audience||'all',p_publish_at:form.publish_at||new Date().toISOString()});});
+ const saveSetting=()=>run(async()=>{let value;try{value=JSON.parse(form.value);}catch{throw new Error('Значение должно быть корректным JSON');}await rpc('twadde_admin_upsert_platform_setting',{p_key:form.key,p_value:value,p_description:form.description||null});});
+ const statusLabel=id=>statuses.find(x=>x.user_id===id)?.status||'active';
+ if(recovery)return <RecoveryScreen onSave={savePassword} loading={savingPassword} error={error}/>;
+ if(checking)return <div className="login-shell"><div className="login-card loading-card"><div className="brand-icon">T</div><RefreshCw className="loading-spin" size={25}/><h2>Проверяем доступ</h2><p>Подключаемся к защищённой панели Twadde.</p></div></div>;
+ if(!session)return <LoginScreen onLogin={login} onRecovery={recover} loading={logging} error={error} message={message}/>;
+ if(denied)return <div className="login-shell"><div className="login-card denied-card"><div className="login-lock denied-lock"><ShieldCheck size={26}/></div><div className="eyebrow">ДОСТУП ЗАПРЕЩЁН</div><h1>Недостаточно прав</h1><p>У аккаунта нет роли администратора или разработчика.</p>{error&&<div className="login-error">{error}</div>}<button className="login-submit" onClick={logout}>Выйти из аккаунта</button></div></div>;
+ const userColumns=[{key:'display_name',label:'Пользователь',render:p=><><b>{p.display_name||'Без имени'}</b><small className="subline">{p.account_id||'—'} · @{username(p.user_id)}</small></>},{key:'phone',label:'Номер Twadde',render:p=>phone(p.user_id)},{key:'premium',label:'Premium',render:p=>premium(p.user_id)&&new Date(premium(p.user_id))>new Date()?'Активен':'Нет'},{key:'status',label:'Статус',render:p=><span className={`status-pill ${statusLabel(p.user_id)}`}>{statusLabel(p.user_id)}</span>},{key:'created_at',label:'Регистрация',render:p=>date(p.created_at)},{key:'actions',label:'Действия',render:p=><div className="row-actions"><button title="Выдать Premium" onClick={()=>openForm('premium',{user_id:p.user_id,days:'30'})}><Crown size={15}/></button><button title="Начислить Twads" onClick={()=>openForm('wallet',{user_id:p.user_id,amount:'100',description:'Начисление администратором'})}><Coins size={15}/></button><button title="Блокировка" onClick={()=>setStatus(p.user_id,statusLabel(p.user_id)==='active'?'suspended':'active')}><Ban size={15}/></button>{role==='developer'&&<button title="Удалить аккаунт" onClick={()=>deleteUser(p)}><Trash2 size={15}/></button>}</div>}];
+ const pageTitle=active==='Главная'?'Панель управления':active;
+ const columnsCommunity=[{key:'title',label:'Название',render:c=><><b>{c.title||'Без названия'}</b><small className="subline">{c.username?'@'+c.username:c.id}</small></>},{key:'kind',label:'Тип',render:c=>c.kind==='channel'?'Канал':'Группа'},{key:'is_public',label:'Доступ',render:c=>c.is_public?'Публичное':'Частное'},{key:'created_at',label:'Создано',render:c=>date(c.created_at)},{key:'moderation',label:'Модерация',render:c=><button className="small-action" onClick={()=>moderateCommunity(c)}>{c.is_suspended?'Восстановить':'Заблокировать'}</button>}];
+ return <div className="app">{mobile&&<button className="mobile-overlay" onClick={()=>setMobile(false)}/>}<aside className={`sidebar ${mobile?'sidebar-open':''}`}><div className="brand"><div className="brand-icon">T</div><span>twadde<span className="brand-light"> admin</span></span><button className="mobile-close" onClick={()=>setMobile(false)}><X size={20}/></button></div><div className="nav-label">УПРАВЛЕНИЕ</div><nav>{nav.map(([title,Icon])=><button key={title} className={`nav-item ${active===title?'active':''}`} onClick={()=>{setActive(title);setSearch('');setMobile(false);}}><Icon size={19}/><span>{title}</span></button>)}</nav><div className="sidebar-bottom"><div className="admin-avatar">T</div><div className="admin-identity"><strong>{role==='developer'?'Разработчик':'Администратор'}</strong><small>Защищённый доступ</small></div><button className="logout-button" onClick={logout}><LogOut size={17}/></button></div></aside>
+ <main className="main"><header className="topbar"><div className="breadcrumb"><button className="menu-toggle" onClick={()=>setMobile(true)}><Menu size={21}/></button><span>TWADDE</span><span>/</span><strong>{active}</strong></div><div className="top-actions"><button className="icon-button" onClick={loadData} disabled={busy}><RefreshCw size={17}/></button><div className="top-avatar">T</div></div></header>
+ <section className="content"><div className="page-heading"><div><div className="eyebrow">TWADDE ADMINISTRATION</div><h1>{pageTitle}</h1><p>Управление экосистемой Twadde в одном месте.</p></div></div>
+ {error&&<div className="data-warning">{error}</div>}{notice&&<div className="notice">{notice}</div>}
+ {active==='Главная'&&<><div className="stats-grid">{[['Пользователи',stats.users,Users],['Сообщества',stats.communities,Radio],['Подарки',stats.gifts,Gift],['Оборот Twads',stats.turnover,Coins]].map(([label,value,Icon])=><div className="stat-card" key={label}><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={20}/></div></div><div className="stat-value">{value}</div><div className="stat-change">Данные Supabase</div></div>)}</div><div className="section-grid"><section className="panel"><div className="panel-heading"><div><h2>Последние пользователи</h2><p>Недавно зарегистрированные аккаунты</p></div><button className="text-button" onClick={()=>setActive('Пользователи')}>Все пользователи →</button></div><Table columns={userColumns.slice(0,4)} rows={profiles.slice(0,6)}/></section><section className="panel"><div className="panel-heading"><div><h2>Быстрый доступ</h2><p>Основные разделы</p></div></div>{nav.slice(1).map(([t,I])=><button className="action-card" key={t} onClick={()=>setActive(t)}><div className="action-icon purple"><I size={19}/></div><span><strong>{t}</strong><small>Открыть управление</small></span></button>)}</section></div></>}
+ {active==='Пользователи'&&<section className="panel"><div className="panel-heading"><div><h2>Пользователи Twadde</h2><p>Загружено: {profiles.length}</p></div><button className="text-button" onClick={loadData}>Обновить</button></div><div className="table-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Поиск по имени, ID, username или номеру Twadde"/></div><Table columns={userColumns} rows={filteredUsers} empty="Пользователи не найдены."/></section>}
+ {active==='Сообщества'&&<section className="panel"><div className="panel-heading"><div><h2>Группы и каналы</h2><p>Модерация и просмотр сообществ</p></div></div><div className="table-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Поиск сообщества"/></div><Table columns={columnsCommunity} rows={filteredCommunities}/></section>}
+ {active==='Подарки'&&<><section className="panel"><div className="panel-heading"><div><h2>Коллекции</h2><p>Коллекции подарков и ограниченные серии</p></div><button className="primary-button" onClick={()=>openForm('collection',{name:'',description:'',is_limited:false,is_active:'true'})}><Plus size={15}/> Создать коллекцию</button></div><Table columns={[{key:'name',label:'Название'},{key:'is_limited',label:'Лимитированная',render:x=>x.is_limited?'Да':'Нет'},{key:'is_active',label:'Активна',render:x=>x.is_active?'Да':'Нет'},{key:'ends_at',label:'До',render:x=>date(x.ends_at)},{key:'edit',label:'Действия',render:x=><button className="small-action" onClick={()=>openForm('collection',{...x,is_active:String(x.is_active)})}>Изменить</button>}]} rows={collections}/></section><section className="panel spaced-panel"><div className="panel-heading"><div><h2>Каталог подарков</h2><p>Цены, редкость и доступность</p></div><button className="primary-button" onClick={()=>openForm('gift',{name:'',rarity:'ordinary',price_twads:'0',price_rub:'0',is_active:'true'})}><Plus size={15}/> Добавить подарок</button></div><Table columns={[{key:'name',label:'Подарок'},{key:'rarity',label:'Редкость'},{key:'price_twads',label:'Цена Twads',render:x=>money(x.price_twads)},{key:'price_rub',label:'Цена ₽',render:x=>money(x.price_rub)},{key:'is_active',label:'Активен',render:x=>x.is_active?'Да':'Нет'},{key:'actions',label:'Действия',render:x=><div className="row-actions"><button onClick={()=>openForm('gift',{...x,is_active:String(x.is_active),price_twads:String(x.price_twads),price_rub:String(x.price_rub)})}>Изменить</button><button onClick={()=>deleteGift(x)}><Trash2 size={14}/></button></div>}]} rows={gifts}/></section></>}
+ {active==='Twads'&&<><section className="panel"><div className="panel-heading"><div><h2>Кошельки пользователей</h2><p>Текущий баланс Twads</p></div><button className="primary-button" onClick={()=>openForm('wallet',{user_id:'',amount:'100',description:'Корректировка администратором'})}><Coins size={15}/> Изменить баланс</button></div><Table columns={[{key:'user_id',label:'ID пользователя'},{key:'balance_twads',label:'Баланс',render:x=>money(x.balance_twads)}]} rows={wallets}/></section><section className="panel spaced-panel"><div className="panel-heading"><div><h2>История операций</h2><p>Последние транзакции</p></div></div><Table columns={[{key:'created_at',label:'Дата',render:x=>date(x.created_at)},{key:'user_id',label:'Пользователь'},{key:'transaction_type',label:'Тип'},{key:'amount',label:'Сумма',render:x=><b className={Number(x.amount)>=0?'positive':'negative'}>{Number(x.amount)>0?'+':''}{money(x.amount)}</b>},{key:'description',label:'Описание'}]} rows={transactions}/></section></>}
+ {active==='Premium'&&<><section className="panel"><div className="panel-heading"><div><h2>Тарифы Premium</h2><p>Настроенные планы подписки</p></div></div><Table columns={[{key:'name',label:'Тариф'},{key:'duration_days',label:'Дней'},{key:'price_twads',label:'Twads',render:x=>money(x.price_twads)},{key:'price_rub',label:'Рубли',render:x=>money(x.price_rub)},{key:'is_active',label:'Активен',render:x=>x.is_active?'Да':'Нет'}]} rows={plans}/></section><section className="panel spaced-panel"><div className="panel-heading"><div><h2>Выданный Premium</h2><p>История начислений и покупок</p></div><button className="primary-button" onClick={()=>openForm('premium',{user_id:'',days:'30'})}><Crown size={15}/> Выдать Premium</button></div><Table columns={[{key:'user_id',label:'Пользователь'},{key:'premium_until',label:'Действует до',render:x=>date(x.premium_until)},{key:'payment_method',label:'Способ'},{key:'amount_twads',label:'Twads'},{key:'created_at',label:'Дата',render:x=>date(x.created_at)}]} rows={premiumHistory}/></section></>}
+ {active==='Администраторы'&&<section className="panel"><div className="panel-heading"><div><h2>Роли доступа</h2><p>Назначение администраторов доступно только разработчику.</p></div><button className="primary-button" disabled={role!=='developer'} onClick={()=>openForm('role',{user_id:'',role:'admin'})}><UserCog size={15}/> Назначить роль</button></div><Table columns={[{key:'user_id',label:'ID пользователя'},{key:'role',label:'Роль'},{key:'created_at',label:'Назначена',render:x=>date(x.created_at)},{key:'action',label:'Действие',render:x=>role==='developer'&&x.role!=='developer'?<button className="small-action" onClick={()=>{if(confirm('Снять административную роль?'))run(async()=>{const {error:e}=await supabase.from('user_roles').delete().eq('user_id',x.user_id);if(e)throw e;});}}>Снять роль</button>:'—'}]} rows={admins}/></section>}
+ {active==='Жалобы'&&<section className="panel"><div className="panel-heading"><div><h2>Жалобы пользователей</h2><p>Очередь модерации</p></div></div><div className="table-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Поиск по жалобам"/></div><Table columns={[{key:'created_at',label:'Дата',render:x=>date(x.created_at)},{key:'target_type',label:'Объект'},{key:'target_id',label:'ID объекта'},{key:'reason',label:'Причина'},{key:'status',label:'Статус'},{key:'actions',label:'Решение',render:x=><div className="row-actions"><button onClick={()=>run(()=>rpc('twadde_admin_update_report',{p_report_id:x.id,p_status:'reviewing',p_resolution:'Взято в работу'}))}>В работу</button><button onClick={()=>{const r=prompt('Результат рассмотрения:');if(r)run(()=>rpc('twadde_admin_update_report',{p_report_id:x.id,p_status:'resolved',p_resolution:r}));}}>Решить</button><button onClick={()=>{const r=prompt('Причина отклонения:');if(r)run(()=>rpc('twadde_admin_update_report',{p_report_id:x.id,p_status:'rejected',p_resolution:r}));}}>Отклонить</button></div>}]} rows={filteredReports}/></section>}
+ {active==='Журнал действий'&&<section className="panel"><div className="panel-heading"><div><h2>Аудит действий</h2><p>Последние 500 событий</p></div></div><Table columns={[{key:'created_at',label:'Дата',render:x=>date(x.created_at)},{key:'actor_id',label:'Кто'},{key:'action',label:'Действие'},{key:'target_type',label:'Объект'},{key:'target_id',label:'ID'},{key:'details',label:'Детали',render:x=>JSON.stringify(x.details||{})}]} rows={audit}/></section>}
+ {active==='Объявления'&&<><section className="panel"><div className="panel-heading"><div><h2>Публикации Twadde</h2><p>Объявления для пользователей и сообществ</p></div><button className="primary-button" onClick={()=>openForm('announcement',{title:'',body:'',audience:'all',publish_at:new Date().toISOString().slice(0,16)})}><Plus size={15}/> Создать объявление</button></div><Table columns={[{key:'title',label:'Заголовок'},{key:'audience',label:'Аудитория'},{key:'is_published',label:'Опубликовано',render:x=>x.is_published?'Да':'Нет'},{key:'publish_at',label:'Публикация',render:x=>date(x.publish_at)}]} rows={announcements}/></section></>}
+ {active==='Настройки'&&<section className="panel"><div className="panel-heading"><div><h2>Настройки платформы</h2><p>Значения хранятся в JSONB.</p></div><button className="primary-button" onClick={()=>openForm('setting',{key:'',value:'{}',description:''})}><Plus size={15}/> Добавить настройку</button></div><Table columns={[{key:'key',label:'Ключ'},{key:'value',label:'Значение',render:x=>JSON.stringify(x.value)},{key:'description',label:'Описание'},{key:'updated_at',label:'Изменено',render:x=>date(x.updated_at)},{key:'edit',label:'Действие',render:x=><button className="small-action" onClick={()=>openForm('setting',{...x,value:JSON.stringify(x.value,null,2)})}>Изменить</button>}]} rows={settings}/></section>}
+ <footer>© Twadde Admin <span>•</span> Панель управления</footer></section></main>
+ {modal&&<Modal title={{gift:form.id?'Изменить подарок':'Новый подарок',collection:form.id?'Изменить коллекцию':'Новая коллекция',wallet:'Корректировка баланса Twads',premium:'Выдать Premium',role:'Назначить роль',announcement:'Новое объявление',setting:'Настройка платформы'}[modal]||'Действие'} onClose={()=>setModal(null)}>
+ {modal==='gift'&&<><Field label="Название" value={form.name} onChange={v=>setF('name',v)}/><Field label="Описание" value={form.description} onChange={v=>setF('description',v)}/><Field label="URL изображения" value={form.image_url} onChange={v=>setF('image_url',v)}/><SelectField label="Редкость" value={form.rarity||'ordinary'} onChange={v=>setF('rarity',v)} options={['ordinary','rare','epic','mythical','legendary'].map(x=>[x,x])}/><Field label="Цена Twads" type="number" value={form.price_twads} onChange={v=>setF('price_twads',v)}/><Field label="Цена ₽" type="number" value={form.price_rub} onChange={v=>setF('price_rub',v)}/><Field label="Лимит выпуска (пусто — без лимита)" type="number" value={form.supply_limit} onChange={v=>setF('supply_limit',v)}/><SelectField label="Коллекция" value={form.collection_id||''} onChange={v=>setF('collection_id',v)} options={[['','Без коллекции'],...collections.map(x=>[x.id,x.name])]}/><SelectField label="Статус" value={form.is_active||'true'} onChange={v=>setF('is_active',v)} options={ [['true','Активен'],['false','Выключен']]}/><button className="primary-button full-button" disabled={busy||!form.name} onClick={saveGift}><Save size={15}/> Сохранить</button></>}
+ {modal==='collection'&&<><Field label="Название" value={form.name} onChange={v=>setF('name',v)}/><Field label="Описание" value={form.description} onChange={v=>setF('description',v)}/><Field label="URL изображения" value={form.image_url} onChange={v=>setF('image_url',v)}/><SelectField label="Лимитированная" value={String(!!form.is_limited)} onChange={v=>setF('is_limited',v==='true')} options={ [['false','Нет'],['true','Да']]}/><Field label="Начало (ISO дата/время)" value={form.starts_at} onChange={v=>setF('starts_at',v)}/><Field label="Окончание (ISO дата/время)" value={form.ends_at} onChange={v=>setF('ends_at',v)}/><button className="primary-button full-button" disabled={busy||!form.name} onClick={saveCollection}><Save size={15}/> Сохранить</button></>}
+ {modal==='wallet'&&<><Field label="UUID пользователя" value={form.user_id} onChange={v=>setF('user_id',v)}/><Field label="Изменение баланса (+/-)" type="number" value={form.amount} onChange={v=>setF('amount',v)}/><Field label="Причина" value={form.description} onChange={v=>setF('description',v)}/><button className="primary-button full-button" disabled={busy||!form.user_id||!Number(form.amount)} onClick={adjustWallet}>Применить</button></>}
+ {modal==='premium'&&<><Field label="UUID пользователя" value={form.user_id} onChange={v=>setF('user_id',v)}/><Field label="Количество дней" type="number" value={form.days} onChange={v=>setF('days',v)}/><button className="primary-button full-button" disabled={busy||!form.user_id||Number(form.days)<=0} onClick={grantPremium}>Выдать Premium</button></>}
+ {modal==='role'&&<><Field label="UUID пользователя" value={form.user_id} onChange={v=>setF('user_id',v)}/><SelectField label="Роль" value={form.role} onChange={v=>setF('role',v)} options={ [['admin','Администратор'],['developer','Разработчик']]}/><button className="primary-button full-button" disabled={busy||role!=='developer'||!form.user_id} onClick={roleChange}>Назначить</button></>}
+ {modal==='announcement'&&<><Field label="Заголовок" value={form.title} onChange={v=>setF('title',v)}/><label className="field"><span>Текст объявления</span><textarea rows="5" value={form.body} onChange={e=>setF('body',e.target.value)}/></label><SelectField label="Аудитория" value={form.audience} onChange={v=>setF('audience',v)} options={ [['all','Все'],['users','Пользователи'],['communities','Сообщества']]}/><Field label="Дата публикации" value={form.publish_at} onChange={v=>setF('publish_at',v)}/><button className="primary-button full-button" disabled={busy||!form.title||!form.body} onClick={publish}>Опубликовать</button></>}
+ {modal==='setting'&&<><Field label="Ключ" value={form.key} onChange={v=>setF('key',v)}/><label className="field"><span>Значение JSON</span><textarea rows="5" value={form.value} onChange={e=>setF('value',e.target.value)}/></label><Field label="Описание" value={form.description} onChange={v=>setF('description',v)}/><button className="primary-button full-button" disabled={busy||!form.key} onClick={saveSetting}>Сохранить</button></>}
+ </Modal>}
+ </div>;
     }
-
-    const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: SITE_URL
-    });
-
-    if (recoveryError) {
-      setError('Не удалось отправить письмо: ' + recoveryError.message);
-      return;
-    }
-
-    setMessage('Письмо для восстановления отправлено. Проверьте почту.');
-  };
-
-  const handleSavePassword = async password => {
-    setSavingPassword(true);
-    setError('');
-
-    const { data, error: updateError } = await supabase.auth.updateUser({ password });
-
-    if (updateError) {
-      setError('Не удалось изменить пароль: ' + updateError.message);
-      setSavingPassword(false);
-      return;
-    }
-
-    setRecoveryMode(false);
-    setMessage('Пароль успешно изменён.');
-
-    if (data.user) await verifyAccess(data.user);
-    setSavingPassword(false);
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setSession(null);
-    setRole('');
-    setAccessDenied(false);
-    setRecoveryMode(false);
-    setActive('Главная');
-  };
-
-  const navigate = section => {
-    setActive(section);
-    setSearch('');
-    setMobileMenuOpen(false);
-  };
-
-  const getUsername = userId =>
-    usernames.find(item => item.user_id === userId)?.username || '';
-
-  const getPhone = userId =>
-    phoneNumbers.find(item => item.user_id === userId) || null;
-
-  const getPremium = userId => {
-    const item = premiumUsers.find(entry => entry.user_id === userId);
-    return Boolean(item && item.premium_until && new Date(item.premium_until) > new Date());
-  };
-
-  const filteredProfiles = profiles.filter(profile => {
-    const phone = getPhone(profile.user_id);
-    const phoneText = phone ? `${phone.code || ''}${phone.suffix || ''}` : '';
-
-    const value = [
-      profile.display_name,
-      profile.account_id,
-      profile.user_id,
-      getUsername(profile.user_id),
-      phoneText
-    ].join(' ').toLowerCase();
-
-    return value.includes(search.trim().toLowerCase());
-  });
-
-  if (recoveryMode) {
-    return <RecoveryScreen onSave={handleSavePassword} loading={savingPassword} error={error} />;
-  }
-
-  if (checking) {
-    return (
-      <div className="login-shell">
-        <div className="login-card loading-card">
-          <div className="brand-icon">T</div>
-          <RefreshCw className="loading-spin" size={25} />
-          <h2>Проверяем доступ</h2>
-          <p>Подключаемся к защищённой панели Twadde.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return <LoginScreen onLogin={handleLogin} onRecovery={handleRecovery}
-      loading={loggingIn} error={error} message={message} />;
-  }
-
-  if (accessDenied) {
-    return (
-      <div className="login-shell">
-        <div className="login-card denied-card">
-          <div className="login-lock denied-lock"><ShieldCheck size={26} /></div>
-          <div className="eyebrow">ДОСТУП ЗАПРЕЩЁН</div>
-          <h1>Недостаточно прав</h1>
-          <p>Этот аккаунт не имеет роли администратора или разработчика Twadde.</p>
-          {error && <div className="login-error">{error}</div>}
-          <button className="login-submit" onClick={handleLogout}>Выйти из аккаунта</button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="app">
-      {mobileMenuOpen && <button className="mobile-overlay"
-        aria-label="Закрыть меню" onClick={() => setMobileMenuOpen(false)} />}
-
-      <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-icon">T</div>
-          <span>twadde<span className="brand-light"> admin</span></span>
-          <button className="mobile-close" onClick={() => setMobileMenuOpen(false)}
-            aria-label="Закрыть меню"><X size={20} /></button>
-        </div>
-
-        <div className="nav-label">УПРАВЛЕНИЕ</div>
-        <nav>
-          {navigation.map(item => {
-            const Icon = item.icon;
-            return (
-              <button key={item.title}
-                className={`nav-item ${active === item.title ? 'active' : ''}`}
-                onClick={() => navigate(item.title)}>
-                <Icon size={19} /><span>{item.title}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="admin-avatar">T</div>
-          <div className="admin-identity">
-            <strong>{role === 'developer' ? 'Разработчик' : 'Администратор'}</strong>
-            <small>Защищённый доступ</small>
-          </div>
-          <button className="logout-button" onClick={handleLogout} title="Выйти">
-            <LogOut size={17} />
-          </button>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <button className="menu-toggle" onClick={() => setMobileMenuOpen(true)}
-              aria-label="Открыть меню"><Menu size={21} /></button>
-            <span>TWADDE</span><span>/</span><strong>{active}</strong>
-          </div>
-          <div className="top-actions">
-            <button className="icon-button" onClick={loadData} aria-label="Обновить данные">
-              <RefreshCw size={17} />
-            </button>
-            <div className="top-avatar">T</div>
-          </div>
-        </header>
-
-        <section className="content">
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">TWADDE ADMINISTRATION</div>
-              <h1>{active === 'Главная' ? 'Панель управления' : active}</h1>
-              <p>Управление экосистемой Twadde в одном месте.</p>
-            </div>
-          </div>
-
-          {dataError && <div className="data-warning">{dataError}</div>}
-
-          {active === 'Главная' ? (
-            <>
-              <div className="stats-grid">
-                {[
-                  { label: 'Пользователи', value: stats.users, icon: Users },
-                  { label: 'Сообщества', value: stats.communities, icon: Radio },
-                  { label: 'Подарки', value: '—', icon: Gift },
-                  { label: 'Оборот Twads', value: '—', icon: Coins }
-                ].map(item => {
-                  const Icon = item.icon;
-                  return (
-                    <div className="stat-card" key={item.label}>
-                      <div className="stat-top">
-                        <span>{item.label}</span>
-                        <div className="stat-icon"><Icon size={20} /></div>
-                      </div>
-                      <div className="stat-value">{item.value}</div>
-                      <div className="stat-change">
-                        <span>{item.value === '—' ? 'Нет данных' : 'Данные Supabase'}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="section-grid">
-                <section className="panel users-panel">
-                  <div className="panel-heading">
-                    <div><h2>Последние пользователи</h2><p>Недавно зарегистрированные аккаунты</p></div>
-                    <button className="text-button" onClick={() => navigate('Пользователи')}>
-                      Все пользователи <ArrowUpRight size={15} />
-                    </button>
-                  </div>
-                  <DataTable
-                    columns={[
-                      { key: 'display_name', label: 'Имя' },
-                      { key: 'account_id', label: 'ID аккаунта' },
-                      {
-                        key: 'created_at', label: 'Регистрация',
-                        render: row => row.created_at
-                          ? new Date(row.created_at).toLocaleDateString('ru-RU') : '—'
-                      }
-                    ]}
-                    rows={profiles.slice(0, 5)}
-                    emptyText="Пользователи пока не найдены."
-                  />
-                </section>
-
-                <section className="panel activity-panel">
-                  <div className="panel-heading">
-                    <div><h2>Быстрый доступ</h2><p>Основные разделы управления</p></div>
-                  </div>
-                  {[
-                    { title: 'Пользователи', subtitle: 'Аккаунты и управление', icon: Users, color: 'purple' },
-                    { title: 'Сообщества', subtitle: 'Каналы и группы', icon: Radio, color: 'blue' },
-                    { title: 'Администраторы', subtitle: 'Роли и разрешения', icon: ShieldCheck, color: 'pink' }
-                  ].map(item => {
-                    const Icon = item.icon;
-                    return (
-                      <button className="action-card" key={item.title}
-                        onClick={() => navigate(item.title)}>
-                        <div className={`action-icon ${item.color}`}><Icon size={20} /></div>
-                        <span><strong>{item.title}</strong><small>{item.subtitle}</small></span>
-                        <ArrowUpRight size={17} />
-                      </button>
-                    );
-                  })}
-                </section>
-              </div>
-            </>
-          ) : active === 'Пользователи' ? (
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Пользователи Twadde</h2>
-                  <p>Загружено аккаунтов: {profiles.length} из {stats.users}</p>
-                </div>
-                <button className="text-button" onClick={loadData}>
-                  <RefreshCw size={15} /> Обновить
-                </button>
-              </div>
-
-              <div className="table-search">
-                <Search size={17} />
-                <input value={search} onChange={event => setSearch(event.target.value)}
-                  placeholder="Поиск по имени, ID, username или номеру Twadde" />
-              </div>
-
-              <DataTable
-                columns={[
-                  { key: 'display_name', label: 'Имя' },
-                  { key: 'account_id', label: 'ID аккаунта' },
-                  {
-                    key: 'username', label: 'Username',
-                    render: row => getUsername(row.user_id)
-                      ? '@' + getUsername(row.user_id) : '—'
-                  },
-                  {
-                    key: 'phone', label: 'Номер Twadde',
-                    render: row => {
-                      const phone = getPhone(row.user_id);
-                      if (!phone) return '—';
-                      return `${phone.code || ''}${phone.suffix || ''}${phone.is_hidden ? ' (скрыт)' : ''}`;
-                    }
-                  },
-                  {
-                    key: 'premium', label: 'Premium',
-                    render: row => getPremium(row.user_id) ? 'Активен' : 'Нет'
-                  },
-                  {
-                    key: 'created_at', label: 'Регистрация',
-                    render: row => row.created_at
-                      ? new Date(row.created_at).toLocaleDateString('ru-RU') : '—'
-                  }
-                ]}
-                rows={filteredProfiles}
-                emptyText="Пользователи не найдены."
-              />
-            </section>
-          ) : active === 'Сообщества' ? (
-            <section className="panel">
-              <div className="panel-heading">
-                <div><h2>Каналы и группы</h2><p>Сообщества, доступные текущей роли</p></div>
-              </div>
-              <DataTable
-                columns={[
-                  { key: 'title', label: 'Название' },
-                  { key: 'kind', label: 'Тип' },
-                  { key: 'username', label: 'Username' },
-                  { key: 'is_public', label: 'Публичное', render: row => row.is_public ? 'Да' : 'Нет' }
-                ]}
-                rows={communities}
-                emptyText="Нет доступных сообществ или отсутствует разрешение на их просмотр."
-              />
-            </section>
-          ) : (
-            <section className="panel empty-panel">
-              <div className="empty-icon">
-                {active === 'Подарки' && <Gift size={27} />}
-                {active === 'Twads' && <Coins size={27} />}
-                {active === 'Администраторы' && <ShieldCheck size={27} />}
-                {active === 'Журнал действий' && <History size={27} />}
-              </div>
-              <h2>{active}</h2>
-              <p>
-                {active === 'Подарки' && 'Управление подарками и коллекциями будет подключено следующим этапом.'}
-                {active === 'Twads' && 'Раздел экономики и операций Twads будет подключён следующим этапом.'}
-                {active === 'Администраторы' && 'Управление ролями будет подключено через защищённые серверные функции.'}
-                {active === 'Журнал действий' && 'Журнал действий появится после подключения системы аудита.'}
-              </p>
-              <span className="module-note">Раздел пока находится в разработке.</span>
-            </section>
-          )}
-
-          <footer>© Twadde Admin <span>•</span> Панель управления</footer>
-        </section>
-      </main>
-    </div>
-  );
-  }
